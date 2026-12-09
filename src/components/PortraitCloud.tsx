@@ -121,18 +121,70 @@ const fragmentShader = /* glsl */ `
   }
 `
 
+// Shows an illustration with an optional effect:
+// sweep: a soft diagonal band of light crosses it every 6 s, brightening the neon lines.
+// flow:  colourful pixels shift hue in slow waves running down the image;
+//        near-white lines (the face) stay as they are.
+const illustrationVertexShader = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`
+
+const illustrationFragmentShader = /* glsl */ `
+  uniform sampler2D uMap;
+  uniform float uOpacity;
+  uniform float uSweep;
+  uniform float uFlow;
+  uniform float uTime;
+  varying vec2 vUv;
+
+  // Rotate a colour around the grey axis (Rodrigues' rotation formula).
+  vec3 rotateHue(vec3 c, float angle) {
+    vec3 k = vec3(0.57735);
+    return max(c * cos(angle) + cross(k, c) * sin(angle) + k * dot(k, c) * (1.0 - cos(angle)), 0.0);
+  }
+
+  void main() {
+    vec4 tex = texture2D(uMap, vUv);
+    vec3 color = tex.rgb;
+
+    float diagonal = (vUv.x + (1.0 - vUv.y)) * 0.5; // 0 top-left → 1 bottom-right
+    float head = fract(uTime / 6.0) * 1.6 - 0.3; // starts and ends off-image
+    float band = exp(-pow((diagonal - head) * 10.0, 2.0)) * uSweep;
+    color = color * (1.0 + band * 1.2) + band * 0.15 * tex.a;
+
+    float saturation = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
+    float wave = sin(uTime * 0.5 - vUv.y * 7.0 + vUv.x * 2.0);
+    color = mix(color, rotateHue(color, wave * 0.9), uFlow * smoothstep(0.05, 0.3, saturation));
+
+    gl_FragColor = vec4(color, tex.a * uOpacity);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }
+`
+
 const { smoothstep } = THREE.MathUtils
 
 const photoOpacity = () =>
   smoothstep(sceneState.gather, 0.95, 1) * (1 - smoothstep(sceneState.journey, 0, 0.06))
 
 // In page order. Each image is shown once its stage completes and fades
-// as soon as the next stage starts.
+// as soon as the next stage starts. `effect` picks the animation.
 const ILLUSTRATIONS = [
-  { stage: 'phd', next: 'vrvis', url: phdUrl, attribute: 'aPhd', uniform: 'uPhd' },
-  { stage: 'vrvis', next: 'ims', url: vrvisUrl, attribute: 'aVrvis', uniform: 'uVrvis' },
-  { stage: 'ims', next: 'closing', url: imsUrl, attribute: 'aIms', uniform: 'uIms' },
-  { stage: 'closing', next: null, url: closingUrl, attribute: 'aClosing', uniform: 'uClosing' },
+  { stage: 'phd', next: 'vrvis', url: phdUrl, attribute: 'aPhd', uniform: 'uPhd', effect: 'sweep' },
+  { stage: 'vrvis', next: 'ims', url: vrvisUrl, attribute: 'aVrvis', uniform: 'uVrvis', effect: 'sweep' },
+  { stage: 'ims', next: 'closing', url: imsUrl, attribute: 'aIms', uniform: 'uIms', effect: 'sweep' },
+  {
+    stage: 'closing',
+    next: null,
+    url: closingUrl,
+    attribute: 'aClosing',
+    uniform: 'uClosing',
+    effect: 'flow',
+  },
 ] as const
 
 type Stage = keyof typeof sceneState
@@ -163,7 +215,7 @@ export const PortraitCloud = ({ maxPoints, reducedMotion, offsetX }: Props) => {
   const groupRef = useRef<THREE.Group>(null)
   const materialRef = useRef<THREE.ShaderMaterial>(null)
   const photoRef = useRef<THREE.MeshBasicMaterial>(null)
-  const illustrationRefs = useRef<(THREE.MeshBasicMaterial | null)[]>([])
+  const illustrationRefs = useRef<(THREE.ShaderMaterial | null)[]>([])
 
   // Same point count for every image, so point i maps across all shapes.
   useEffect(() => {
@@ -204,6 +256,19 @@ export const PortraitCloud = ({ maxPoints, reducedMotion, offsetX }: Props) => {
     [shapes],
   )
 
+  const illustrationUniforms = useMemo(
+    () =>
+      textures &&
+      ILLUSTRATIONS.map(({ effect }, k) => ({
+        uMap: { value: textures.illustrations[k] },
+        uOpacity: { value: 0 },
+        uSweep: { value: effect === 'sweep' && !reducedMotion ? 1 : 0 },
+        uFlow: { value: effect === 'flow' && !reducedMotion ? 1 : 0 },
+        uTime: { value: 0 },
+      })),
+    [textures, reducedMotion],
+  )
+
   const uniforms = useMemo(
     () => ({
       uGather: { value: 0 },
@@ -230,7 +295,10 @@ export const PortraitCloud = ({ maxPoints, reducedMotion, offsetX }: Props) => {
     ILLUSTRATIONS.forEach(({ stage, next }, k) => {
       const opacity = shownWhileCentred(stage, next)
       const material = illustrationRefs.current[k]
-      if (material) material.opacity = opacity
+      if (material) {
+        material.uniforms.uOpacity.value = opacity
+        material.uniforms.uTime.value = clock.elapsedTime
+      }
       imageShown = Math.max(imageShown, opacity)
     })
 
@@ -254,7 +322,7 @@ export const PortraitCloud = ({ maxPoints, reducedMotion, offsetX }: Props) => {
     }
   })
 
-  if (!geometry || !shapes || !textures) return null
+  if (!geometry || !shapes || !textures || !illustrationUniforms) return null
 
   return (
     <group ref={groupRef} position-x={offsetX}>
@@ -283,13 +351,14 @@ export const PortraitCloud = ({ maxPoints, reducedMotion, offsetX }: Props) => {
           <planeGeometry
             args={[shapes.illustrations[k].worldWidth, shapes.illustrations[k].worldHeight]}
           />
-          <meshBasicMaterial
+          <shaderMaterial
             ref={(material) => {
               illustrationRefs.current[k] = material
             }}
-            map={textures.illustrations[k]}
+            vertexShader={illustrationVertexShader}
+            fragmentShader={illustrationFragmentShader}
+            uniforms={illustrationUniforms[k]}
             transparent
-            opacity={0}
             depthWrite={false}
           />
         </mesh>
