@@ -172,6 +172,16 @@ const App = () => {
           <div className="panel">
             <h2>Shiva Alemzadeh</h2>
             <p className="lead">Software Engineer · Data &amp; Visual Analytics · Vienna</p>
+            <p className="certification">
+              <a
+                href="https://www.credly.com/users/shiva-alemzadeh"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                AWS Certified AI Business Strategist
+              </a>{' '}
+              · 2026
+            </p>
             <ul className="contact-links" aria-label="Contact">
               {CONTACT_LINKS.map(({ label, href }) => (
                 <li key={label}>

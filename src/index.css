@@ -132,6 +132,22 @@ a:focus-visible {
   border-color: rgba(232, 230, 227, 0.6);
 }
 
+.certification {
+  margin: 1rem 0 0;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.certification a {
+  color: var(--text);
+  text-decoration-color: rgba(232, 230, 227, 0.35);
+  text-underline-offset: 3px;
+}
+
+.certification a:hover {
+  text-decoration-color: var(--text);
+}
+
 .contact-links {
   display: flex;
   flex-wrap: wrap;
