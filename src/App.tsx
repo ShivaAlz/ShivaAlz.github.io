@@ -156,12 +156,11 @@ const App = () => {
             <h2>IMS Nanofabrication, Vienna</h2>
             <ul className="facts">
               <li>
-                Developed and maintained a high-performance web app for machine operators.
+                Developed and maintained the web app for the machine operators.
               </li>
               <li>Added new features in React and Node.js to support operators' daily work.</li>
               <li>
-                Designed and integrated REST APIs for real-time communication between the UI and
-                hardware control systems.
+                Designed and integrated REST APIs between the UI and the hardware control systems.
               </li>
               <li>Built and maintained a suite of Jest unit tests.</li>
             </ul>
