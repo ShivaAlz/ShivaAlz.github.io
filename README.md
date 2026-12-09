@@ -9,6 +9,10 @@ IMS Nanofabrication, and finally a neon portrait at the end.
 
 **Stack:** React 19, TypeScript, Vite, three.js via React Three Fiber, GSAP ScrollTrigger.
 
+**Built with AI-assisted development (Claude Code).** The concept, content,
+design and technical decisions are mine; the code was written together with the
+assistant and reviewed by me.
+
 ## How it works
 
 **One point cloud, many shapes.** Every image is sampled into the same number of
@@ -25,9 +29,9 @@ transition the points spread out (`sin(π·t)`) and rejoin into the next shape.
 
 **Sampling images into points** (`src/lib/samplePortrait.ts`)
 - *Portrait:* a cutout with a transparent background; only opaque pixels become
-  points. Points are importance-sampled: each pixel gets a weight from edges and skin tones, and
-  pixels are drawn via a cumulative sum and binary search, so detail gets more
-  points than the flat jacket.
+  points. Points are importance-sampled: each pixel gets a weight from edges and
+  skin tones, and pixels are drawn via a cumulative sum and binary search, so
+  detail gets more points than the flat jacket.
 - *Neon illustrations:* weighted by brightness squared, so points land on the
   glowing lines.
 
@@ -48,15 +52,23 @@ airplane shape) never apply to the same point, so they are packed into one
 
 **Images on top.** When a shape completes, the original image fades in over the
 points and the points dim. The illustrations' black background is made
-transparent so only the lines sit on the page.
+transparent so only the lines sit on the page. Each image then has a small
+fragment-shader animation:
+- *Light sweep* (Ph.D., VRVis, IMS): a soft diagonal band crosses the image every
+  6 s, brightening only the lit neon lines.
+- *Colour flow* (closing portrait): the hair's hue is rotated around the grey
+  axis in slow waves running down the image (Rodrigues' rotation formula),
+  weighted by saturation; an ellipse around the face keeps the skin unchanged.
 
 ## Performance and accessibility
 
 - The 3D scene is lazy-loaded (`React.lazy`), so the text paints first; three.js
   is most of the bundle.
 - 22,000 points on desktop, 10,000 on small screens; pixel ratio capped at 1.5.
-- `prefers-reduced-motion`: no scroll-driven morphs, no sway or airplane
-  animation; the finished portrait is shown directly.
+- `prefers-reduced-motion`: no scroll-driven morphs, no sway, airplane or image
+  animations, no smooth scrolling; the finished portrait is shown directly.
+- A fixed "Contact" link jumps to the LinkedIn, GitHub and email links at the
+  end, for visitors who don't scroll through the story.
 - The canvas is decorative and hidden from screen readers; all content is
   plain HTML text.
 
@@ -79,7 +91,7 @@ src/
   lib/samplePortrait.ts    image → points (portrait and line art)
   lib/journey.ts           globe, flight path, landmarks, airplane
   lib/sceneState.ts        scroll progress shared with the render loop
-  assets/                  optimised images (WebP / JPEG)
+  assets/                  optimised WebP images
 ```
 
 ## Deployment
