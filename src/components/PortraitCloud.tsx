@@ -123,8 +123,8 @@ const fragmentShader = /* glsl */ `
 
 // Shows an illustration with an optional effect:
 // sweep: a soft diagonal band of light crosses it every 6 s, brightening the neon lines.
-// flow:  colourful pixels shift hue in slow waves running down the image;
-//        near-white lines (the face) stay as they are.
+// flow:  the hair shifts hue in slow waves running down the image; an ellipse
+//        around the face (closing portrait) keeps the skin as it is.
 const illustrationVertexShader = /* glsl */ `
   varying vec2 vUv;
   void main() {
@@ -158,7 +158,9 @@ const illustrationFragmentShader = /* glsl */ `
 
     float saturation = max(color.r, max(color.g, color.b)) - min(color.r, min(color.g, color.b));
     float wave = sin(uTime * 0.5 - vUv.y * 7.0 + vUv.x * 2.0);
-    color = mix(color, rotateHue(color, wave * 0.9), uFlow * smoothstep(0.05, 0.3, saturation));
+    vec2 fromFace = (vUv - vec2(0.59, 0.58)) / vec2(0.19, 0.27);
+    float hair = smoothstep(0.8, 1.15, length(fromFace));
+    color = mix(color, rotateHue(color, wave * 0.7), uFlow * hair * smoothstep(0.05, 0.3, saturation));
 
     gl_FragColor = vec4(color, tex.a * uOpacity);
     #include <tonemapping_fragment>
