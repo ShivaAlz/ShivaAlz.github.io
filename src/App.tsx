@@ -13,7 +13,10 @@ gsap.registerPlugin(useGSAP, ScrollTrigger)
 
 type ContactLink = { label: string; href: string }
 
-const CONTACT_LINKS: ContactLink[] = [{ label: 'GitHub', href: 'https://github.com/ShivaAlz' }]
+const CONTACT_LINKS: ContactLink[] = [
+  { label: 'LinkedIn', href: 'https://www.linkedin.com/in/shiva-alemzadeh-97149813a/' },
+  { label: 'GitHub', href: 'https://github.com/ShivaAlz' },
+]
 
 const isExternal = (href: string) => href.startsWith('http')
 
