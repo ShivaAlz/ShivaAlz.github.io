@@ -24,9 +24,8 @@ centred; above or below, the points are mid-flight. Halfway through each
 transition the points spread out (`sin(π·t)`) and rejoin into the next shape.
 
 **Sampling images into points** (`src/lib/samplePortrait.ts`)
-- *Portrait:* the grey studio background is removed with a flood fill from the
-  image border (a colour rule alone would also remove the eyes). Points are then
-  importance-sampled: each pixel gets a weight from edges and skin tones, and
+- *Portrait:* a cutout with a transparent background; only opaque pixels become
+  points. Points are importance-sampled: each pixel gets a weight from edges and skin tones, and
   pixels are drawn via a cumulative sum and binary search, so detail gets more
   points than the flat jacket.
 - *Neon illustrations:* weighted by brightness squared, so points land on the

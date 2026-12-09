@@ -24,69 +24,6 @@ const loadPixels = async (src: string): Promise<Pixels> => {
   return { data: ctx.getImageData(0, 0, img.width, img.height).data, width: img.width, height: img.height }
 }
 
-// Studio background: grey, i.e. low saturation and fairly bright.
-const isBackground = (r: number, g: number, b: number) => {
-  const max = Math.max(r, g, b)
-  const min = Math.min(r, g, b)
-  const saturation = max === 0 ? 0 : (max - min) / max
-  return saturation < 0.12 && max > 120
-}
-
-// Flood fill from the border, so grey areas inside the face (eyes) are kept.
-const findBackground = ({ data, width, height }: Pixels) => {
-  const background = new Uint8Array(width * height)
-  const queue = new Int32Array(width * height)
-  let head = 0
-  let tail = 0
-  const visit = (x: number, y: number) => {
-    if (x < 0 || y < 0 || x >= width || y >= height) return
-    const i = y * width + x
-    if (background[i] || !isBackground(data[i * 4], data[i * 4 + 1], data[i * 4 + 2])) return
-    background[i] = 1
-    queue[tail++] = i
-  }
-  for (let x = 0; x < width; x++) {
-    visit(x, 0)
-    visit(x, height - 1)
-  }
-  for (let y = 0; y < height; y++) {
-    visit(0, y)
-    visit(width - 1, y)
-  }
-  while (head < tail) {
-    const i = queue[head++]
-    const x = i % width
-    const y = Math.floor(i / width)
-    visit(x + 1, y)
-    visit(x - 1, y)
-    visit(x, y + 1)
-    visit(x, y - 1)
-  }
-  return background
-}
-
-const EDGE_MARGIN = 6 // px
-
-// Foreground minus a margin around the background. Edge pixels blend hair
-// with the grey backdrop and would show as a light rim.
-const shrinkForeground = (background: Uint8Array, width: number, height: number, margin: number) => {
-  const isForeground = (x: number, y: number) =>
-    x >= 0 && y >= 0 && x < width && y < height && !background[y * width + x]
-  const inner = new Uint8Array(width * height)
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      let keep = true
-      for (let dy = -margin; dy <= margin && keep; dy++) {
-        for (let dx = -margin; dx <= margin && keep; dx++) {
-          if (dx * dx + dy * dy <= margin * margin) keep = isForeground(x + dx, y + dy)
-        }
-      }
-      inner[y * width + x] = keep ? 1 : 0
-    }
-  }
-  return inner
-}
-
 const isSkin = (r: number, g: number, b: number) => r > 110 && r > g && g > b && r - b > 40
 
 const luminance = (data: Uint8ClampedArray, i: number) =>
@@ -147,15 +84,15 @@ const pickWeighted = (cumulative: Float64Array) => {
 export const samplePortrait = async (src: string, maxPoints: number): Promise<PointCloudData> => {
   const pixels = await loadPixels(src)
   const { width, height } = pixels
-  const background = findBackground(pixels)
-  const inner = shrinkForeground(background, width, height, EDGE_MARGIN)
+  const { data } = pixels
 
+  // The photo is a cutout: only fully opaque pixels become points.
   // Skip the 1 px border, the edge filter reads neighbours.
   const foreground: number[] = []
   for (let y = 1; y < height - 1; y++) {
     for (let x = 1; x < width - 1; x++) {
       const i = y * width + x
-      if (inner[i]) foreground.push(i)
+      if (data[i * 4 + 3] > 200) foreground.push(i)
     }
   }
 
@@ -179,34 +116,23 @@ export const samplePortrait = async (src: string, maxPoints: number): Promise<Po
     positions,
     colors,
     count,
-    cutout: makeCutout(pixels, inner),
+    cutout: makeCutout(pixels),
     worldWidth: (width * 4) / height,
     worldHeight: 4,
   }
 }
 
-const makeCutout = ({ data, width, height }: Pixels, inner: Uint8Array) => {
-  const mask = document.createElement('canvas')
-  mask.width = width
-  mask.height = height
-  const maskImage = new ImageData(width, height)
+// The photo already has a transparent background; only fade out its bottom edge.
+const makeCutout = ({ data, width, height }: Pixels) => {
+  const faded = new ImageData(new Uint8ClampedArray(data), width, height)
   for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const keep = inner[y * width + x] === 1
-      const bottomFade = Math.min(1, (height - y) / (0.15 * height))
-      maskImage.data[(y * width + x) * 4 + 3] = keep ? 255 * bottomFade : 0
-    }
+    const bottomFade = Math.min(1, (height - y) / (0.15 * height))
+    for (let x = 0; x < width; x++) faded.data[(y * width + x) * 4 + 3] *= bottomFade
   }
-  mask.getContext('2d')!.putImageData(maskImage, 0, 0)
-
   const cutout = document.createElement('canvas')
   cutout.width = width
   cutout.height = height
-  const ctx = cutout.getContext('2d')!
-  ctx.putImageData(new ImageData(new Uint8ClampedArray(data), width, height), 0, 0)
-  ctx.globalCompositeOperation = 'destination-in'
-  ctx.filter = 'blur(2px)'
-  ctx.drawImage(mask, 0, 0)
+  cutout.getContext('2d')!.putImageData(faded, 0, 0)
   return cutout
 }
 

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import portraitUrl from '../assets/portrait.jpg'
+import portraitUrl from '../assets/portrait.webp'
 import phdUrl from '../assets/phd.webp'
 import vrvisUrl from '../assets/vrvis.webp'
 import imsUrl from '../assets/ims.webp'
