@@ -11,6 +11,12 @@ const Scene = lazy(() =>
 
 gsap.registerPlugin(useGSAP, ScrollTrigger)
 
+type ContactLink = { label: string; href: string }
+
+const CONTACT_LINKS: ContactLink[] = [{ label: 'GitHub', href: 'https://github.com/ShivaAlz' }]
+
+const isExternal = (href: string) => href.startsWith('http')
+
 const prefersReducedMotion = () =>
   window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -76,6 +82,9 @@ const App = () => {
       <Suspense fallback={null}>
         <Scene reducedMotion={reducedMotion} />
       </Suspense>
+      <a className="contact-shortcut" href="#contact">
+        Contact
+      </a>
       <main ref={mainRef}>
         <section className="intro">
           <div className="panel">
@@ -155,10 +164,22 @@ const App = () => {
           </div>
         </section>
 
-        <section className="chapter closing">
+        <section className="chapter closing" id="contact">
           <div className="panel">
             <h2>Shiva Alemzadeh</h2>
             <p className="lead">Software Engineer · Data &amp; Visual Analytics · Vienna</p>
+            <ul className="contact-links" aria-label="Contact">
+              {CONTACT_LINKS.map(({ label, href }) => (
+                <li key={label}>
+                  <a
+                    href={href}
+                    {...(isExternal(href) && { target: '_blank', rel: 'noopener noreferrer' })}
+                  >
+                    {label}
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
       </main>

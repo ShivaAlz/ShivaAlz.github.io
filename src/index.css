@@ -92,6 +92,69 @@ p {
   line-height: 1.7;
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+a {
+  color: inherit;
+}
+
+a:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 3px;
+}
+
+/* Always reachable, for visitors who don't scroll through the story. */
+.contact-shortcut {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+  padding: 0.5rem 1rem;
+  border: 1px solid rgba(232, 230, 227, 0.25);
+  border-radius: 999px;
+  background: var(--panel);
+  backdrop-filter: blur(6px);
+  font-size: 0.85rem;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+
+.contact-shortcut:hover {
+  border-color: rgba(232, 230, 227, 0.6);
+}
+
+.contact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin: 1.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact-links a {
+  display: inline-block;
+  padding: 0.6rem 1.2rem;
+  border: 1px solid rgba(232, 230, 227, 0.3);
+  border-radius: 999px;
+  text-decoration: none;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.contact-links a:hover {
+  border-color: var(--text);
+  background: rgba(232, 230, 227, 0.08);
+}
+
 @media (max-width: 768px) {
   section {
     padding: 0 16px 12vh;
